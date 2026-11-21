@@ -1,132 +1,329 @@
-import React, { useState } from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { 
+  Search, 
+  X, 
+  MapPin, 
+  RotateCcw, 
+  ChevronDown, 
+  Compass, 
+  Globe
+} from 'lucide-react';
 import DestinationCard from '../components/dashboard/DestinationCard';
-import { popularDestinations } from '../data/mockData';
+import DestinationModal from '../components/common/DestinationModal';
+import { destinations, DESTINATION_CATEGORIES } from '../data/destinations';
+import './DiscoverPage.css';
 
-// searchQuery comes from App.jsx (global header search) so it stays in sync.
-// savedIds and toggleSaved enable the heart toggle to work globally.
-export default function DiscoverPage({ savedIds = [], toggleSaved, searchQuery = '' }) {
-  const [selectedTag, setSelectedTag] = useState('All');
-  // Local search bar for page-level search (separate from the global header search)
+export default function DiscoverPage({ 
+  savedIds = [], 
+  toggleSaved, 
+  searchQuery = '' 
+}) {
+  // ── Filters State ────────────────────────────────────────────────────────
+  // A. Travel Type: 'All' | 'Domestic' (India) | 'International'
+  const [selectedTravelType, setSelectedTravelType] = useState('All');
+
+  // B. Category: 'All' | string from DESTINATION_CATEGORIES
+  const [selectedCategory, setSelectedCategory] = useState('All');
+
+  // C. Location: 'All' | State name (for India) | Country name (for International)
+  const [selectedLocation, setSelectedLocation] = useState('All');
+
+  // D. Local search query (if global header search isn't being actively used)
   const [localSearch, setLocalSearch] = useState('');
 
-  const tags = ['All', 'Coastal', 'Alpine Nature', 'Cultural Heritage', 'Cycladic & Sunset', 'Wellness'];
+  // ── Modal State ──────────────────────────────────────────────────────────
+  const [selectedDestination, setSelectedDestination] = useState(null);
 
-  // Priority: if the global header search is active, use it; otherwise use the local bar
+  // Active query priority: header search takes precedence if typed
   const activeQuery = searchQuery.trim() !== '' ? searchQuery.trim() : localSearch.trim();
   const q = activeQuery.toLowerCase();
 
-  const filtered = popularDestinations.filter(d => {
-    const matchesTag = selectedTag === 'All' || d.style.toLowerCase().includes(selectedTag.toLowerCase());
-    const matchesSearch = q === '' ||
-      d.title.toLowerCase().includes(q) ||
-      d.country.toLowerCase().includes(q) ||
-      d.style.toLowerCase().includes(q) ||
-      d.highlights.some(h => h.toLowerCase().includes(q));
-    return matchesTag && matchesSearch;
-  });
+  // ── Compute Location Options Dynamically ─────────────────────────────────
+  // Based on the selected travel type, populate the dropdown with states or countries
+  const locationOptions = useMemo(() => {
+    if (selectedTravelType === 'Domestic') {
+      const states = Array.from(new Set(
+        destinations
+          .filter(d => d.travelType === 'Domestic' && d.state)
+          .map(d => d.state)
+      )).sort();
+      return { type: 'State', list: states };
+    }
+
+    if (selectedTravelType === 'International') {
+      const countries = Array.from(new Set(
+        destinations
+          .filter(d => d.travelType === 'International' && d.country)
+          .map(d => d.country)
+      )).sort();
+      return { type: 'Country', list: countries };
+    }
+
+    // 'All' mode: provide all unique countries
+    const allCountries = Array.from(new Set(
+      destinations.map(d => d.country)
+    )).sort();
+    return { type: 'Country', list: allCountries };
+  }, [selectedTravelType]);
+
+  // When switching travel type, reset location filter if current location is invalid
+  const handleTravelTypeChange = (type) => {
+    setSelectedTravelType(type);
+    setSelectedLocation('All');
+  };
+
+  // ── Multi-Filter Logic ───────────────────────────────────────────────────
+  const filteredDestinations = useMemo(() => {
+    return destinations.filter(dest => {
+      // 1. Travel Type Filter
+      if (selectedTravelType !== 'All' && dest.travelType !== selectedTravelType) {
+        return false;
+      }
+
+      // 2. Category Filter
+      if (selectedCategory !== 'All') {
+        const hasCategory = dest.categories && dest.categories.includes(selectedCategory);
+        if (!hasCategory) return false;
+      }
+
+      // 3. Location Filter (State or Country)
+      if (selectedLocation !== 'All') {
+        const matchesState = dest.state && dest.state.toLowerCase() === selectedLocation.toLowerCase();
+        const matchesCountry = dest.country && dest.country.toLowerCase() === selectedLocation.toLowerCase();
+        if (!matchesState && !matchesCountry) return false;
+      }
+
+      // 4. Search Filter (matches name, country, state, city, description, highlights)
+      if (q !== '') {
+        const matchName = (dest.name || dest.title || '').toLowerCase().includes(q);
+        const matchCountry = (dest.country || '').toLowerCase().includes(q);
+        const matchState = (dest.state || '').toLowerCase().includes(q);
+        const matchCity = (dest.city || '').toLowerCase().includes(q);
+        const matchDesc = (dest.description || '').toLowerCase().includes(q);
+        const matchHighlights = dest.highlights && dest.highlights.some(h => h.toLowerCase().includes(q));
+
+        if (!matchName && !matchCountry && !matchState && !matchCity && !matchDesc && !matchHighlights) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [selectedTravelType, selectedCategory, selectedLocation, q]);
+
+  // Count active filters to display reset action
+  const hasActiveFilters = 
+    selectedTravelType !== 'All' || 
+    selectedCategory !== 'All' || 
+    selectedLocation !== 'All' || 
+    localSearch.trim() !== '';
+
+  const handleResetFilters = () => {
+    setSelectedTravelType('All');
+    setSelectedCategory('All');
+    setSelectedLocation('All');
+    setLocalSearch('');
+  };
+
+  // Counts for the Scope Tabs
+  const totalCount = destinations.length;
+  const domesticCount = destinations.filter(d => d.travelType === 'Domestic').length;
+  const internationalCount = destinations.filter(d => d.travelType === 'International').length;
 
   return (
     <div className="discover-page-view">
-      <div style={{ marginBottom: '1.75rem' }}>
-        <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-          Discover Travel Destinations
-        </h2>
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
-          Explore curated global destinations ready for custom AI itinerary generation.
-        </p>
+      {/* Page Header */}
+      <div className="discover-header-section">
+        <div>
+          <h2 className="discover-page-title">
+            Discover Travel Destinations
+          </h2>
+          <p className="discover-page-subtitle">
+            Explore {totalCount}+ curated Indian and international destinations with rich cultural, spiritual, scenic, and adventure experiences.
+          </p>
+        </div>
+
+        {/* Travel Scope Switcher */}
+        <div className="travel-scope-tabs" role="tablist" aria-label="Filter by destination scope">
+          <button
+            className={`scope-tab-btn ${selectedTravelType === 'All' ? 'active' : ''}`}
+            onClick={() => handleTravelTypeChange('All')}
+          >
+            <Globe size={14} />
+            <span>All</span>
+            <span className="scope-tab-count">{totalCount}</span>
+          </button>
+          <button
+            className={`scope-tab-btn ${selectedTravelType === 'Domestic' ? 'active' : ''}`}
+            onClick={() => handleTravelTypeChange('Domestic')}
+          >
+            <Compass size={14} />
+            <span>Explore India</span>
+            <span className="scope-tab-count">{domesticCount}</span>
+          </button>
+          <button
+            className={`scope-tab-btn ${selectedTravelType === 'International' ? 'active' : ''}`}
+            onClick={() => handleTravelTypeChange('International')}
+          >
+            <Globe size={14} />
+            <span>International</span>
+            <span className="scope-tab-count">{internationalCount}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filter & Local Search Bar */}
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.6rem',
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-full)',
-          padding: '0.5rem 1.1rem',
-          flex: '1',
-          minWidth: '260px'
-        }}>
+      {/* Category Pills Bar */}
+      <div className="category-filter-bar">
+        <button
+          className={`category-filter-btn ${selectedCategory === 'All' ? 'active' : ''}`}
+          onClick={() => setSelectedCategory('All')}
+        >
+          All Categories
+        </button>
+        {DESTINATION_CATEGORIES.map(category => (
+          <button
+            key={category}
+            className={`category-filter-btn ${selectedCategory === category ? 'active' : ''}`}
+            onClick={() => setSelectedCategory(category)}
+          >
+            {category}
+          </button>
+        ))}
+      </div>
+
+      {/* Search Bar + Dynamic Location Filter Row */}
+      <div className="filter-controls-row">
+        {/* Search Input */}
+        <div className="discover-search-box">
           <Search size={17} color="var(--color-text-muted)" />
-          <input 
-            type="text" 
-            placeholder="Search by city, country or style..." 
+          <input
+            type="text"
+            placeholder="Search by city, state, landmark, or description..."
             value={searchQuery.trim() !== '' ? searchQuery : localSearch}
             onChange={(e) => {
-              // Only update local search if the global header search isn't active
               if (searchQuery.trim() === '') setLocalSearch(e.target.value);
             }}
-            style={{ border: 'none', background: 'transparent', width: '100%', fontSize: '0.88rem' }}
+            className="discover-search-input"
             readOnly={searchQuery.trim() !== ''}
+            aria-label="Search destinations"
           />
           {(localSearch || searchQuery) && (
             <button
               onClick={() => setLocalSearch('')}
-              style={{ background: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', display: 'flex' }}
-              aria-label="Clear search"
+              className="discover-search-clear"
+              aria-label="Clear search input"
             >
               <X size={15} />
             </button>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-          {tags.map(t => (
-            <button
-              key={t}
-              onClick={() => setSelectedTag(t)}
-              style={{
-                padding: '0.45rem 0.85rem',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                backgroundColor: selectedTag === t ? 'var(--color-primary)' : 'var(--color-surface)',
-                color: selectedTag === t ? '#FFFFFF' : 'var(--color-text-secondary)',
-                border: '1px solid ' + (selectedTag === t ? 'var(--color-primary)' : 'var(--color-border)'),
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {t}
-            </button>
-          ))}
+        {/* Dynamic Location Filter (State or Country) */}
+        <div className="location-select-wrap">
+          <select
+            value={selectedLocation}
+            onChange={(e) => setSelectedLocation(e.target.value)}
+            className="location-dropdown"
+            aria-label={`Filter by ${locationOptions.type}`}
+          >
+            <option value="All">All {locationOptions.type}s</option>
+            {locationOptions.list.map(loc => (
+              <option key={loc} value={loc}>
+                {loc}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} className="location-select-icon" />
+        </div>
+
+        {/* Reset Button */}
+        {hasActiveFilters && (
+          <button
+            onClick={handleResetFilters}
+            className="reset-filters-btn"
+            title="Reset all active filters"
+          >
+            <RotateCcw size={13} />
+            <span>Reset Filters</span>
+          </button>
+        )}
+      </div>
+
+      {/* Results Summary Bar */}
+      <div className="results-summary-bar">
+        <div className="results-count-text">
+          Showing <strong>{filteredDestinations.length}</strong> of {destinations.length} destinations
+          {activeQuery && <span> matching <em>"{activeQuery}"</em></span>}
+        </div>
+
+        {/* Active Filter Chips */}
+        <div className="active-chips-wrap">
+          {selectedTravelType !== 'All' && (
+            <span className="active-filter-chip">
+              {selectedTravelType === 'Domestic' ? 'India' : 'International'}
+              <button onClick={() => setSelectedTravelType('All')}>
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {selectedCategory !== 'All' && (
+            <span className="active-filter-chip">
+              {selectedCategory}
+              <button onClick={() => setSelectedCategory('All')}>
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {selectedLocation !== 'All' && (
+            <span className="active-filter-chip">
+              <MapPin size={11} />
+              {selectedLocation}
+              <button onClick={() => setSelectedLocation('All')}>
+                <X size={12} />
+              </button>
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Results count indicator */}
-      <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem', fontWeight: 500 }}>
-        Showing {filtered.length} of {popularDestinations.length} destinations
-        {activeQuery && <span> for <strong style={{ color: 'var(--color-primary)' }}>"{activeQuery}"</strong></span>}
-      </p>
-
-      {/* Grid */}
-      {filtered.length > 0 ? (
+      {/* Destinations Grid or Empty State */}
+      {filteredDestinations.length > 0 ? (
         <div className="grid-cols-3">
-          {filtered.map(dest => (
+          {filteredDestinations.map(dest => (
             <DestinationCard
               key={dest.id}
               destination={dest}
               isSaved={savedIds.includes(dest.id)}
               onToggleSaved={toggleSaved}
+              onOpenDetails={(d) => setSelectedDestination(d)}
             />
           ))}
         </div>
       ) : (
-        <div style={{
-          display: 'flex', flexDirection: 'column', alignItems: 'center',
-          justifyContent: 'center', padding: '5rem 2rem', textAlign: 'center',
-          background: 'var(--color-surface)', border: '1px dashed var(--color-border)',
-          borderRadius: 'var(--radius-lg)'
-        }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🗺️</div>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem' }}>No destinations found</h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--color-text-secondary)', maxWidth: '350px' }}>
-            Try a different search term or clear the active tag filter.
+        <div className="discover-empty-state">
+          <div className="discover-empty-icon">🗺️</div>
+          <h3 className="discover-empty-title">No destinations found</h3>
+          <p className="discover-empty-desc">
+            We couldn't find any destinations matching your current combination of filters. Try clearing some filters or searching with different keywords.
           </p>
+          <button
+            onClick={handleResetFilters}
+            className="btn btn-primary"
+          >
+            <RotateCcw size={15} />
+            <span>Reset All Filters</span>
+          </button>
         </div>
       )}
+
+      {/* Destination Details Modal */}
+      <DestinationModal
+        destination={selectedDestination}
+        isOpen={Boolean(selectedDestination)}
+        onClose={() => setSelectedDestination(null)}
+        isSaved={selectedDestination ? savedIds.includes(selectedDestination.id) : false}
+        onToggleSaved={toggleSaved}
+      />
     </div>
   );
 }

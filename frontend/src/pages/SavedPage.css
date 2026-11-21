@@ -1,0 +1,104 @@
+/* ==============================================================================
+   Saved Bucketlist Places Page Styling
+   Theme: Warm Ivory, Forest Green, Sage, Muted Gold
+   ============================================================================== */
+
+.saved-page-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.saved-header-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.saved-page-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  line-height: 1.2;
+}
+
+.saved-count-pill {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 0.84rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.saved-page-subtitle {
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+  max-width: 650px;
+}
+
+/* Empty State */
+.saved-empty-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4.5rem 2rem;
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+
+.saved-empty-icon-box {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.saved-empty-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.saved-empty-description {
+  font-size: 0.92rem;
+  color: var(--color-text-secondary);
+  max-width: 440px;
+  line-height: 1.55;
+  margin-bottom: 1.75rem;
+}
+
+.saved-explore-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  color: #FFFFFF;
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(30, 63, 32, 0.25);
+  transition: all var(--transition-fast);
+}
+
+.saved-explore-cta-btn:hover {
+  background-color: var(--color-primary-light);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(30, 63, 32, 0.35);
+}

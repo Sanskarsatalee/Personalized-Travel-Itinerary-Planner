@@ -68,6 +68,7 @@ export default function App() {
           <SavedPage
             savedIds={savedIds}
             toggleSaved={toggleSaved}
+            setActiveTab={setActiveTab}
           />
         );
       case 'settings':
