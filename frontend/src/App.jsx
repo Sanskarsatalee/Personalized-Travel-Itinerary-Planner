@@ -1,55 +1,67 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import MainLayout from './layouts/MainLayout';
 import Dashboard from './pages/Dashboard';
 import TripsPage from './pages/TripsPage';
 import DiscoverPage from './pages/DiscoverPage';
 import SavedPage from './pages/SavedPage';
 import SettingsPage from './pages/SettingsPage';
-
-// ---------------------------------------------------------------------------
-// Helpers: read / write saved destination IDs to localStorage so they persist
-// across browser refreshes.
-// ---------------------------------------------------------------------------
-function loadSavedIds() {
-  try {
-    const raw = localStorage.getItem('ptip_saved_destinations');
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function persistSavedIds(ids) {
-  try {
-    localStorage.setItem('ptip_saved_destinations', JSON.stringify(ids));
-  } catch {
-    // localStorage unavailable — state still works in-memory for the session.
-  }
-}
+import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
+import { useAuth } from './context/AuthContext';
+import {
+  browserStorage,
+  loadSavedIdsForUser,
+  persistSavedIdsForUser,
+} from './lib/savedDestinations';
+import './pages/AuthPages.css';
 
 export default function App() {
-  // ── Active Page ──────────────────────────────────────────────────────────
+  const { user, loading } = useAuth();
+  const [authView, setAuthView] = useState('login');
+
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [savedIds, setSavedIds] = useState([]);
+  const [savedReadyUserId, setSavedReadyUserId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // ── Saved Destinations (global) ─────────────────────────────────────────
-  // Array of destination IDs (strings like "dest-1", "dest-2", …)
-  // Initialized from localStorage so saves persist across refreshes.
-  const [savedIds, setSavedIds] = useState(() => loadSavedIds());
+  useEffect(() => {
+    if (!user?.id) {
+      setSavedIds([]);
+      setSavedReadyUserId(null);
+      return;
+    }
 
-  // Toggle a destination in / out of the saved list
+    const storage = browserStorage();
+    setSavedIds(loadSavedIdsForUser(user.id, storage));
+    setSavedReadyUserId(user.id);
+  }, [user?.id]);
+
   const toggleSaved = (destinationId) => {
+    if (!user?.id || savedReadyUserId !== user.id) return;
+
     setSavedIds((prev) => {
       const updated = prev.includes(destinationId)
-        ? prev.filter((id) => id !== destinationId)   // remove
-        : [...prev, destinationId];                    // add
-      persistSavedIds(updated);
+        ? prev.filter((id) => id !== destinationId)
+        : [...prev, destinationId];
+      persistSavedIdsForUser(user.id, updated, browserStorage());
       return updated;
     });
   };
 
-  // ── Global Search Query ──────────────────────────────────────────────────
-  // Lifted here so the Header can update it and pages can read it.
-  const [searchQuery, setSearchQuery] = useState('');
+  if (loading) {
+    return (
+      <div className="auth-loading" role="status">
+        Restoring your session…
+      </div>
+    );
+  }
+
+  if (!user) {
+    if (authView === 'signup') {
+      return <SignupPage onSwitchToLogin={() => setAuthView('login')} />;
+    }
+    return <LoginPage onSwitchToSignup={() => setAuthView('signup')} />;
+  }
 
   const renderActiveView = () => {
     switch (activeTab) {

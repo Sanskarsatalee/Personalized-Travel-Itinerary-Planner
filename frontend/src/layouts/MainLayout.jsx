@@ -22,6 +22,7 @@ export default function MainLayout({ children, activeTab, setActiveTab, searchQu
         <Header 
           activeTab={activeTab}
           onMenuClick={() => setMobileOpen(true)}
+          onProfileClick={() => setActiveTab('settings')}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
         />

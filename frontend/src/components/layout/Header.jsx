@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Search, 
   Bell, 
@@ -7,13 +7,47 @@ import {
   ChevronDown,
   X
 } from 'lucide-react';
-import { currentUser } from '../../data/mockData';
+import { useAuth } from '../../context/AuthContext';
 import './Header.css';
+
+function displayNameFromUser(user) {
+  const meta = user?.user_metadata || {};
+  const named = [meta.full_name, meta.name, meta.display_name].find(
+    (value) => typeof value === 'string' && value.trim()
+  );
+  if (named) return named.trim();
+  const localPart = typeof user?.email === 'string' ? user.email.split('@')[0] : '';
+  return localPart || 'Traveler';
+}
+
+function initialsFromName(name) {
+  const parts = name.split(/\s+/).filter(Boolean);
+  const letters = (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
+  return letters || 'T';
+}
 
 // searchQuery and setSearchQuery are lifted to App.jsx — this component is a
 // controlled input that simply displays and updates the global search state.
-export default function Header({ onMenuClick, activeTab, searchQuery, setSearchQuery }) {
+export default function Header({ onMenuClick, onProfileClick, activeTab, searchQuery, setSearchQuery }) {
+  const { user } = useAuth();
   const [hasNotifications, setHasNotifications] = useState(true);
+  const searchInputRef = useRef(null);
+  const displayName = displayNameFromUser(user);
+  const avatarUrl = [user?.user_metadata?.avatar_url, user?.user_metadata?.picture].find(
+    (value) => typeof value === 'string' && value.trim()
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const getPageTitle = () => {
     switch (activeTab) {
@@ -27,7 +61,7 @@ export default function Header({ onMenuClick, activeTab, searchQuery, setSearchQ
         return { title: 'Settings', subtitle: 'Manage preferences, travel styles, and account details' };
       case 'dashboard':
       default:
-        return { title: 'Travel Dashboard', subtitle: 'Welcome back, Sanskar • Ready to curate your next adventure?' };
+        return { title: 'Travel Dashboard', subtitle: `Welcome back, ${displayName} • Ready to curate your next adventure?` };
     }
   };
 
@@ -57,6 +91,7 @@ export default function Header({ onMenuClick, activeTab, searchQuery, setSearchQ
         <div className="header-search-bar">
           <Search size={18} className="search-icon" />
           <input 
+            ref={searchInputRef}
             type="text" 
             placeholder="Search destinations, countries, landmarks..." 
             value={searchQuery}
@@ -107,18 +142,36 @@ export default function Header({ onMenuClick, activeTab, searchQuery, setSearchQ
         </button>
 
         {/* User Profile Area */}
-        <div className="user-profile-widget" tabIndex={0} role="button" aria-label="User Profile Menu">
+        <div
+          className="user-profile-widget"
+          tabIndex={0}
+          role="button"
+          aria-label="Open account settings"
+          onClick={onProfileClick}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onProfileClick?.();
+            }
+          }}
+        >
           <div className="avatar-wrapper">
-            <img 
-              src={currentUser.avatar} 
-              alt={currentUser.name} 
-              className="user-avatar-img" 
-            />
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                className="user-avatar-img"
+              />
+            ) : (
+              <span className="user-avatar-fallback" aria-hidden="true">
+                {initialsFromName(displayName)}
+              </span>
+            )}
             <span className="online-status-dot" />
           </div>
           <div className="user-meta-info">
-            <span className="user-display-name">{currentUser.name}</span>
-            <span className="user-membership-badge">{currentUser.membership}</span>
+            <span className="user-display-name">{displayName}</span>
+            <span className="user-membership-badge">{user?.email || 'Signed in'}</span>
           </div>
           <ChevronDown size={15} className="profile-chevron" />
         </div>
