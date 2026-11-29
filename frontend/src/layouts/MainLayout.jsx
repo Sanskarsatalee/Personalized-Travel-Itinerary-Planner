@@ -3,7 +3,16 @@ import Sidebar from '../components/layout/Sidebar';
 import Header from '../components/layout/Header';
 import './MainLayout.css';
 
-export default function MainLayout({ children, activeTab, setActiveTab, searchQuery, setSearchQuery, savedCount }) {
+export default function MainLayout({
+  children,
+  activeTab,
+  setActiveTab,
+  searchQuery,
+  setSearchQuery,
+  savedCount,
+  tripsCount,
+  onOpenTripBuilder,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -15,6 +24,8 @@ export default function MainLayout({ children, activeTab, setActiveTab, searchQu
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
         savedCount={savedCount}
+        tripsCount={tripsCount}
+        onOpenTripBuilder={onOpenTripBuilder}
       />
 
       {/* Main Content Area */}
@@ -25,6 +36,7 @@ export default function MainLayout({ children, activeTab, setActiveTab, searchQu
           onProfileClick={() => setActiveTab('settings')}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
+          onOpenTripBuilder={onOpenTripBuilder}
         />
 
         <main className="layout-content-body">

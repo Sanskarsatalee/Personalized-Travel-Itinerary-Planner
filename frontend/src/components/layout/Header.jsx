@@ -28,7 +28,14 @@ function initialsFromName(name) {
 
 // searchQuery and setSearchQuery are lifted to App.jsx — this component is a
 // controlled input that simply displays and updates the global search state.
-export default function Header({ onMenuClick, onProfileClick, activeTab, searchQuery, setSearchQuery }) {
+export default function Header({
+  onMenuClick,
+  onProfileClick,
+  activeTab,
+  searchQuery,
+  setSearchQuery,
+  onOpenTripBuilder,
+}) {
   const { user } = useAuth();
   const [hasNotifications, setHasNotifications] = useState(true);
   const searchInputRef = useRef(null);
@@ -123,7 +130,7 @@ export default function Header({ onMenuClick, onProfileClick, activeTab, searchQ
         {/* Quick Trip CTA Button */}
         <button 
           className="header-cta-btn"
-          onClick={() => alert("Trip Builder wizard will be introduced in Step 3!")}
+          onClick={() => onOpenTripBuilder && onOpenTripBuilder(null)}
           title="Create a new trip itinerary"
         >
           <Plus size={16} />

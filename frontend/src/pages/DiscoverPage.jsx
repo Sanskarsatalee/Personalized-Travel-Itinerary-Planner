@@ -16,7 +16,8 @@ import './DiscoverPage.css';
 export default function DiscoverPage({ 
   savedIds = [], 
   toggleSaved, 
-  searchQuery = '' 
+  searchQuery = '',
+  onOpenTripBuilder
 }) {
   // ── Filters State ────────────────────────────────────────────────────────
   // A. Travel Type: 'All' | 'Domestic' (India) | 'International'
@@ -296,6 +297,7 @@ export default function DiscoverPage({
               isSaved={savedIds.includes(dest.id)}
               onToggleSaved={toggleSaved}
               onOpenDetails={(d) => setSelectedDestination(d)}
+              onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
             />
           ))}
         </div>
@@ -323,6 +325,7 @@ export default function DiscoverPage({
         onClose={() => setSelectedDestination(null)}
         isSaved={selectedDestination ? savedIds.includes(selectedDestination.id) : false}
         onToggleSaved={toggleSaved}
+        onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
       />
     </div>
   );

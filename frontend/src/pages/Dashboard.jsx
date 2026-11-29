@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
   Sparkles, 
   Compass, 
@@ -11,29 +11,100 @@ import HeroBanner from '../components/dashboard/HeroBanner';
 import StatCard from '../components/dashboard/StatCard';
 import TripCard from '../components/dashboard/TripCard';
 import DestinationCard from '../components/dashboard/DestinationCard';
+import DestinationModal from '../components/common/DestinationModal';
 import SectionHeader from '../components/common/SectionHeader';
 
 import { 
-  travelStats, 
-  upcomingTrips, 
   popularDestinations, 
   recentTrips 
 } from '../data/mockData';
+import { destinations } from '../data/destinations';
+import { getRecommendedDestinations } from '../data/travelCompanionData';
+import { getPreferences } from '../services/preferencesApi';
 
 import './Dashboard.css';
 
-export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, searchQuery = '' }) {
+export default function Dashboard({
+  setActiveTab,
+  savedIds = [],
+  toggleSaved,
+  searchQuery = '',
+  trips = [],
+  onOpenTripBuilder,
+  onOpenTrip,
+}) {
+  const [selectedDestination, setSelectedDestination] = useState(null);
+  const [userPrefs, setUserPrefs] = useState(null);
 
-  // If the header search is active, show filtered results instead of the full dashboard
+  useEffect(() => {
+    let cancelled = false;
+    getPreferences()
+      .then((record) => {
+        if (!cancelled) setUserPrefs(record);
+      })
+      .catch(() => {
+        // Safe fallback if preferences aren't initialized
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Rule-based personalized recommendations (Task 5)
+  const recommendedDestinations = useMemo(
+    () => getRecommendedDestinations(destinations, userPrefs, 3),
+    [userPrefs]
+  );
+
+  // Live travel stats derived from real trips + saved destinations
+  const totalDaysCurated = trips.reduce((acc, t) => acc + Number(t.days_count || 0), 0);
+  const liveStats = [
+    {
+      id: 'stat-1',
+      label: 'My Saved Trips',
+      value: String(trips.length),
+      change: trips.length > 0 ? 'Synced with Supabase' : 'Ready to plan your first',
+      icon: 'Compass',
+      accent: 'primary',
+    },
+    {
+      id: 'stat-2',
+      label: 'Catalogue Destinations',
+      value: String(destinations.length),
+      change: 'India & International',
+      icon: 'MapPin',
+      accent: 'sage',
+    },
+    {
+      id: 'stat-3',
+      label: 'Itinerary Days Planned',
+      value: String(totalDaysCurated),
+      change: userPrefs?.pace_preference ? `${userPrefs.pace_preference} pace` : 'Personalized pacing',
+      icon: 'Calendar',
+      accent: 'gold',
+    },
+    {
+      id: 'stat-4',
+      label: 'Saved Bucketlist Spots',
+      value: String(savedIds.length),
+      change: 'Per-user isolated',
+      icon: 'Bookmark',
+      accent: 'primary',
+    },
+  ];
+
+  // Header search across the full master destination catalogue
   const isSearching = searchQuery.trim().length > 0;
   const q = searchQuery.trim().toLowerCase();
 
   const searchResults = isSearching
-    ? popularDestinations.filter(d =>
-        d.title.toLowerCase().includes(q) ||
-        d.country.toLowerCase().includes(q) ||
-        d.style.toLowerCase().includes(q) ||
-        d.highlights.some(h => h.toLowerCase().includes(q))
+    ? destinations.filter((d) =>
+        (d.name || d.title || '').toLowerCase().includes(q) ||
+        (d.country || '').toLowerCase().includes(q) ||
+        (d.state || '').toLowerCase().includes(q) ||
+        (d.city || '').toLowerCase().includes(q) ||
+        (d.description || '').toLowerCase().includes(q) ||
+        (d.highlights || []).some((h) => h.toLowerCase().includes(q))
       )
     : [];
 
@@ -50,19 +121,21 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
           </div>
           <p className="search-results-meta">
             {searchResults.length > 0
-              ? `Found ${searchResults.length} destination${searchResults.length !== 1 ? 's' : ''} in mock data`
+              ? `Found ${searchResults.length} destination${searchResults.length !== 1 ? 's' : ''} across Indian & International destinations`
               : 'No destinations matched your search'}
           </p>
         </div>
 
         {searchResults.length > 0 ? (
           <div className="grid-cols-3">
-            {searchResults.map(dest => (
+            {searchResults.map((dest) => (
               <DestinationCard
                 key={dest.id}
                 destination={dest}
                 isSaved={savedIds.includes(dest.id)}
                 onToggleSaved={toggleSaved}
+                onOpenDetails={(d) => setSelectedDestination(d)}
+                onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
               />
             ))}
           </div>
@@ -71,13 +144,24 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
             <div className="no-results-icon-box">🗺️</div>
             <h3 className="no-results-title">No destinations found</h3>
             <p className="no-results-body">
-              Try searching for a country name, travel style (e.g. "Alpine"), or a landmark.
+              Try searching for a city, Indian state, temple name, or travel style (e.g. "Kashi", "Gangtok", "Alpine").
             </p>
           </div>
         )}
+
+        <DestinationModal
+          destination={selectedDestination}
+          isOpen={Boolean(selectedDestination)}
+          onClose={() => setSelectedDestination(null)}
+          isSaved={selectedDestination ? savedIds.includes(selectedDestination.id) : false}
+          onToggleSaved={toggleSaved}
+          onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
+        />
       </div>
     );
   }
+
+  const upcomingPersistedTrips = trips.filter((t) => t.status !== 'completed' && t.status !== 'archived');
 
   // ── Normal Dashboard View ────────────────────────────────────────────────
   return (
@@ -87,7 +171,7 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
         <div className="welcome-text-group">
           <div className="welcome-tag">
             <span className="welcome-tag-pulse" />
-            <span>AI-Powered Itinerary Intelligence</span>
+            <span>Personalized Itinerary Intelligence</span>
           </div>
           <h1 className="welcome-heading">
             Personalized Travel Itinerary Planner
@@ -100,7 +184,7 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
         <div className="welcome-actions">
           <button 
             className="welcome-action-primary"
-            onClick={() => alert("Trip Builder wizard will launch in Step 3!")}
+            onClick={() => onOpenTripBuilder && onOpenTripBuilder(null)}
           >
             <Sparkles size={16} />
             <span>Curate New Itinerary</span>
@@ -117,18 +201,21 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
 
       {/* 2. Featured Destination Hero Banner */}
       <section className="section-spacer">
-        <HeroBanner />
+        <HeroBanner
+          onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
+          onExplore={() => setActiveTab('discover')}
+        />
       </section>
 
       {/* 3. Compact Travel Statistics */}
       <section className="section-spacer">
         <SectionHeader 
           title="Travel Snapshot & Statistics" 
-          subtitle="Your journey metrics, planned days, and curated adventures at a glance"
+          subtitle="Your live trips, saved bucketlist spots, and destination catalogue at a glance"
           icon={TrendingUp}
         />
         <div className="stats-grid grid-cols-4">
-          {travelStats.map((stat) => (
+          {liveStats.map((stat) => (
             <StatCard 
               key={stat.id}
               label={stat.label}
@@ -141,53 +228,102 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
         </div>
       </section>
 
-      {/* 4. Upcoming Trips Section */}
+      {/* 4. Personalized Recommendations (Rule-Based Preference Matching — Task 5) */}
       <section className="section-spacer">
-        <SectionHeader 
-          title="Upcoming Journeys" 
-          subtitle="Scheduled itineraries ready for packing and execution"
-          actionLabel="View All Trips"
-          onAction={() => setActiveTab('trips')}
-          icon={CalendarDays}
+        <SectionHeader
+          title="Recommended For Your Travel Style"
+          subtitle={
+            userPrefs
+              ? `Matched to your profile: ${userPrefs.travel_style} • ${userPrefs.pace_preference} pace • ${userPrefs.preferred_budget_tier} budget`
+              : 'Rule-based recommendations tailored to your travel preferences'
+          }
+          actionLabel="Customize Preferences"
+          onAction={() => setActiveTab('settings')}
+          icon={Sparkles}
         />
-        <div className="upcoming-trips-grid grid-cols-2">
-          {upcomingTrips.map((trip) => (
-            <TripCard 
-              key={trip.id} 
-              trip={trip} 
-              variant="upcoming" 
-            />
+        <div className="destinations-grid grid-cols-3">
+          {recommendedDestinations.map((destination) => (
+            <div key={destination.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <span className="badge badge-primary" style={{ alignSelf: 'flex-start' }}>
+                {destination.matchReason}
+              </span>
+              <DestinationCard
+                destination={destination}
+                isSaved={savedIds.includes(destination.id)}
+                onToggleSaved={toggleSaved}
+                onOpenDetails={(d) => setSelectedDestination(d)}
+                onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
+              />
+            </div>
           ))}
         </div>
       </section>
 
-      {/* 5. Popular Destinations Cards */}
+      {/* 5. Upcoming Trips Section (Real Supabase Trips) */}
+      <section className="section-spacer">
+        <SectionHeader 
+          title="Your Planned Journeys" 
+          subtitle="Saved itineraries persisted in your account"
+          actionLabel="View All Trips"
+          onAction={() => setActiveTab('trips')}
+          icon={CalendarDays}
+        />
+        {upcomingPersistedTrips.length > 0 ? (
+          <div className="upcoming-trips-grid grid-cols-2">
+            {upcomingPersistedTrips.slice(0, 2).map((trip) => (
+              <TripCard 
+                key={trip.id} 
+                trip={trip} 
+                variant="upcoming"
+                onViewItinerary={(t) => onOpenTrip && onOpenTrip(t)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
+            <p style={{ marginBottom: '0.85rem', fontSize: '0.92rem' }}>
+              You haven't saved any trips yet. Generate your first personalized day-wise itinerary!
+            </p>
+            <button
+              className="btn btn-primary"
+              onClick={() => onOpenTripBuilder && onOpenTripBuilder(null)}
+            >
+              <Sparkles size={15} />
+              <span>Build Your First Itinerary</span>
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* 6. Popular Destinations Cards */}
       <section className="section-spacer">
         <SectionHeader 
           title="Popular & Trending Destinations" 
           subtitle="Handpicked global spots with rich culture, scenic panoramas, and top traveler ratings"
-          actionLabel="Explore All (18+)"
+          actionLabel={`Explore All (${destinations.length})`}
           onAction={() => setActiveTab('discover')}
           icon={Compass}
         />
         <div className="destinations-grid grid-cols-3">
-          {popularDestinations.map((destination) => (
+          {popularDestinations.slice(0, 3).map((destination) => (
             <DestinationCard 
               key={destination.id} 
               destination={destination}
               isSaved={savedIds.includes(destination.id)}
               onToggleSaved={toggleSaved}
+              onOpenDetails={(d) => setSelectedDestination(d)}
+              onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
             />
           ))}
         </div>
       </section>
 
-      {/* 6. Recent Trips & Past Memories Section */}
+      {/* 7. Sample Archive Inspiration */}
       <section className="section-spacer">
         <SectionHeader 
-          title="Recent Trips & Travel Archives" 
-          subtitle="Revisit past adventures, completed day-wise itineraries, and notes"
-          actionLabel="Open Trip Vault"
+          title="Sample Itinerary Inspirations" 
+          subtitle="Reference trip formats showing multi-day pacing and structure"
+          actionLabel="Open My Trips"
           onAction={() => setActiveTab('trips')}
           icon={History}
         />
@@ -196,11 +332,21 @@ export default function Dashboard({ setActiveTab, savedIds = [], toggleSaved, se
             <TripCard 
               key={trip.id} 
               trip={trip} 
-              variant="recent" 
+              variant="recent"
+              onViewItinerary={() => onOpenTripBuilder && onOpenTripBuilder({ name: trip.destination })}
             />
           ))}
         </div>
       </section>
+
+      <DestinationModal
+        destination={selectedDestination}
+        isOpen={Boolean(selectedDestination)}
+        onClose={() => setSelectedDestination(null)}
+        isSaved={selectedDestination ? savedIds.includes(selectedDestination.id) : false}
+        onToggleSaved={toggleSaved}
+        onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
+      />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Compass
 } from 'lucide-react';
+import { getCultureGuide } from '../../data/travelCompanionData';
 import './DestinationModal.css';
 
 export default function DestinationModal({ 
@@ -18,7 +19,8 @@ export default function DestinationModal({
   isOpen, 
   onClose, 
   isSaved = false, 
-  onToggleSaved 
+  onToggleSaved,
+  onPlanTrip
 }) {
   // Close modal when Escape key is pressed
   useEffect(() => {
@@ -63,6 +65,10 @@ export default function DestinationModal({
             src={destination.image} 
             alt={destName} 
             className="modal-hero-img" 
+            onError={(event) => {
+              event.currentTarget.hidden = true;
+              event.currentTarget.parentElement?.classList.add('image-fallback');
+            }}
           />
           <div className="modal-hero-overlay" />
 
@@ -196,6 +202,23 @@ export default function DestinationModal({
               </div>
             </>
           )}
+
+          {/* Local Culture Companion Snippet (Task 13) */}
+          {(() => {
+            const guide = getCultureGuide(destination.country, destName);
+            return (
+              <div style={{ marginTop: '1.15rem', padding: '0.9rem 1rem', background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border-subtle)' }}>
+                <div className="modal-section-title" style={{ marginTop: 0 }}>
+                  <span>Local Culture & Etiquette ({guide.regionLabel})</span>
+                </div>
+                <ul style={{ paddingLeft: '1.15rem', fontSize: '0.84rem', color: 'var(--color-text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <li>{guide.customs[0]}</li>
+                  <li>{guide.foodTraditions[0]}</li>
+                  <li>{guide.visitorGuidance[0]}</li>
+                </ul>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Modal Action Footer */}
@@ -214,7 +237,10 @@ export default function DestinationModal({
 
           <button 
             className="modal-plan-action-btn"
-            onClick={() => alert(`Creating personalized trip for ${destName} (Step 3 - Smart Trip Builder)`)}
+            onClick={() => {
+              onClose();
+              if (onPlanTrip) onPlanTrip(destination);
+            }}
           >
             <span>Plan Custom Trip</span>
             <ArrowRight size={16} />

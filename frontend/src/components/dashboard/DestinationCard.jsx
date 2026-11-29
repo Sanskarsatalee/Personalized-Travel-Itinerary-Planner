@@ -18,7 +18,8 @@ export default function DestinationCard({
   destination, 
   isSaved = false, 
   onToggleSaved,
-  onOpenDetails 
+  onOpenDetails,
+  onPlanTrip
 }) {
   const destName = destination.name || destination.title;
   const isDomestic = destination.travelType === 'Domestic';
@@ -52,6 +53,10 @@ export default function DestinationCard({
           alt={destName} 
           className="dest-image"
           loading="lazy"
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+            event.currentTarget.parentElement?.classList.add('image-fallback');
+          }}
         />
         <div className="dest-image-overlay" />
 
@@ -164,7 +169,11 @@ export default function DestinationCard({
             className="dest-plan-btn"
             onClick={(e) => {
               e.stopPropagation();
-              alert(`Creating itinerary for ${destName} (Step 3 - Smart Trip Builder)`);
+              if (onPlanTrip) {
+                onPlanTrip(destination);
+              } else if (onOpenDetails) {
+                onOpenDetails(destination);
+              }
             }}
             title="Plan trip for this destination"
           >

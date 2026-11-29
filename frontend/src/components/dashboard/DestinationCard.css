@@ -21,7 +21,19 @@
   width: 100%;
   height: 210px;
   overflow: hidden;
-  background-color: var(--color-bg-alt);
+  background: linear-gradient(135deg, #dce8df, #eef1e8);
+}
+
+.dest-image-box.image-fallback::after {
+  content: "Image unavailable";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  z-index: 1;
 }
 
 .dest-image {

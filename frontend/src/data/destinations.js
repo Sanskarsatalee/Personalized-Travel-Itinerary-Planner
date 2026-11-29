@@ -50,7 +50,7 @@ export const destinations = [
     ],
     style: "Temples & Spiritual Places",
     description: "One of the twelve sacred Jyotirlingas, perched at an altitude of 3,584 metres near the Chorabari Glacier and the Mandakini River in the Garhwal Himalayas.",
-    image: "https://images.unsplash.com/photo-1609137144822-1d573ebba45f?auto=format&fit=crop&w=800&q=80",
+    image: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=800&q=80",
     bestTravelSeason: "May – June & September – October",
     estimatedBudget: "₹15,000 – ₹25,000",
     priceTier: "$$",

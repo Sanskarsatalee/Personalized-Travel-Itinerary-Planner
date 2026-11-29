@@ -8,6 +8,8 @@ import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import { useAuth } from './context/AuthContext';
+import TripBuilderModal from './components/trips/TripBuilderModal';
+import { getTripDetail, listTrips } from './services/tripsApi';
 import {
   browserStorage,
   loadSavedIdsForUser,
@@ -23,6 +25,12 @@ export default function App() {
   const [savedIds, setSavedIds] = useState([]);
   const [savedReadyUserId, setSavedReadyUserId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [trips, setTrips] = useState([]);
+  const [tripsLoading, setTripsLoading] = useState(true);
+  const [tripsError, setTripsError] = useState('');
+  const [selectedTrip, setSelectedTrip] = useState(null);
+  const [tripBuilderOpen, setTripBuilderOpen] = useState(false);
+  const [builderDestination, setBuilderDestination] = useState(null);
 
   useEffect(() => {
     if (!user?.id) {
@@ -35,6 +43,88 @@ export default function App() {
     setSavedIds(loadSavedIdsForUser(user.id, storage));
     setSavedReadyUserId(user.id);
   }, [user?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!user?.id) {
+      setTrips([]);
+      setSelectedTrip(null);
+      setTripsLoading(false);
+      setTripsError('');
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setTrips([]);
+    setSelectedTrip(null);
+    setTripsLoading(true);
+    setTripsError('');
+    listTrips()
+      .then((rows) => {
+        if (!cancelled) setTrips(Array.isArray(rows) ? rows : []);
+      })
+      .catch((err) => {
+        if (!cancelled) setTripsError(err?.message || 'Failed to load your trips.');
+      })
+      .finally(() => {
+        if (!cancelled) setTripsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  const openTripBuilder = (destination = null) => {
+    setBuilderDestination(destination);
+    setTripBuilderOpen(true);
+  };
+
+  const refreshTrips = async () => {
+    setTripsLoading(true);
+    setTripsError('');
+    try {
+      const rows = await listTrips();
+      setTrips(Array.isArray(rows) ? rows : []);
+    } catch (err) {
+      setTripsError(err?.message || 'Failed to load your trips.');
+    } finally {
+      setTripsLoading(false);
+    }
+  };
+
+  const handleTripCreated = (trip) => {
+    setTrips((currentTrips) => [trip, ...currentTrips.filter((item) => item.id !== trip.id)]);
+    setTripsError('');
+    setSelectedTrip(trip);
+    setActiveTab('trips');
+  };
+
+  const handleOpenTrip = async (trip) => {
+    setTripsError('');
+    setActiveTab('trips');
+    try {
+      const fullTrip = await getTripDetail(trip.id);
+      setSelectedTrip(fullTrip);
+    } catch (err) {
+      setSelectedTrip(null);
+      setTripsError(err?.message || 'Failed to load trip itinerary.');
+    }
+  };
+
+  const handleTripUpdated = (updatedTrip) => {
+    setSelectedTrip(updatedTrip);
+    setTrips((currentTrips) =>
+      currentTrips.map((trip) => (trip.id === updatedTrip.id ? updatedTrip : trip))
+    );
+  };
+
+  const handleTripDeleted = (tripId) => {
+    setTrips((currentTrips) => currentTrips.filter((trip) => trip.id !== tripId));
+    setSelectedTrip(null);
+  };
 
   const toggleSaved = (destinationId) => {
     if (!user?.id || savedReadyUserId !== user.id) return;
@@ -66,13 +156,26 @@ export default function App() {
   const renderActiveView = () => {
     switch (activeTab) {
       case 'trips':
-        return <TripsPage />;
+        return (
+          <TripsPage
+            trips={trips}
+            loading={tripsLoading}
+            error={tripsError}
+            selectedTrip={selectedTrip}
+            onSelectTrip={setSelectedTrip}
+            onOpenTripBuilder={openTripBuilder}
+            onTripUpdated={handleTripUpdated}
+            onTripDeleted={handleTripDeleted}
+            onRefreshTrips={refreshTrips}
+          />
+        );
       case 'discover':
         return (
           <DiscoverPage
             savedIds={savedIds}
             toggleSaved={toggleSaved}
             searchQuery={searchQuery}
+            onOpenTripBuilder={openTripBuilder}
           />
         );
       case 'saved':
@@ -81,6 +184,7 @@ export default function App() {
             savedIds={savedIds}
             toggleSaved={toggleSaved}
             setActiveTab={setActiveTab}
+            onOpenTripBuilder={openTripBuilder}
           />
         );
       case 'settings':
@@ -93,6 +197,9 @@ export default function App() {
             savedIds={savedIds}
             toggleSaved={toggleSaved}
             searchQuery={searchQuery}
+            trips={trips}
+            onOpenTripBuilder={openTripBuilder}
+            onOpenTrip={handleOpenTrip}
           />
         );
     }
@@ -105,8 +212,18 @@ export default function App() {
       searchQuery={searchQuery}
       setSearchQuery={setSearchQuery}
       savedCount={savedIds.length}
+      tripsCount={trips.length}
+      onOpenTripBuilder={openTripBuilder}
     >
-      {renderActiveView()}
+      <>
+        {renderActiveView()}
+        <TripBuilderModal
+          isOpen={tripBuilderOpen}
+          initialDestination={builderDestination}
+          onClose={() => setTripBuilderOpen(false)}
+          onTripCreated={handleTripCreated}
+        />
+      </>
     </MainLayout>
   );
 }

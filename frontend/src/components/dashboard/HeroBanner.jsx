@@ -3,7 +3,7 @@ import { Sparkles, Calendar, MapPin, DollarSign, Compass, ArrowUpRight } from 'l
 import { heroFeaturedDestination } from '../../data/mockData';
 import './HeroBanner.css';
 
-export default function HeroBanner() {
+export default function HeroBanner({ onPlanTrip, onExplore }) {
   const dest = heroFeaturedDestination;
 
   return (
@@ -52,7 +52,16 @@ export default function HeroBanner() {
         <div className="hero-actions-group">
           <button 
             className="hero-primary-cta"
-            onClick={() => alert("AI Itinerary Generator module will be connected in Step 4!")}
+            onClick={() =>
+              onPlanTrip &&
+              onPlanTrip({
+                name: 'Kyoto',
+                country: 'Japan',
+                travelType: 'International',
+                image: dest.image,
+                highlights: ['Fushimi Inari Shrine', 'Arashiyama Bamboo Grove', 'Gion Historic District', 'Kinkaku-ji'],
+              })
+            }
           >
             <Sparkles size={17} />
             <span>Plan This Itinerary</span>
@@ -60,7 +69,7 @@ export default function HeroBanner() {
 
           <button 
             className="hero-secondary-cta"
-            onClick={() => alert("Destination Discovery details will be expanded in Module 11!")}
+            onClick={() => onExplore && onExplore()}
           >
             <span>Explore Destination</span>
             <ArrowUpRight size={16} />

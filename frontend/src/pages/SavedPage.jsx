@@ -17,7 +17,8 @@ import './SavedPage.css';
 export default function SavedPage({
   savedIds = [],
   toggleSaved,
-  setActiveTab
+  setActiveTab,
+  onOpenTripBuilder
 }) {
   const [selectedDestination, setSelectedDestination] = useState(null);
 
@@ -57,6 +58,7 @@ export default function SavedPage({
                     isSaved={true}
                     onToggleSaved={toggleSaved}
                     onOpenDetails={(d) => setSelectedDestination(d)}
+                    onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
                   />
                 ))
               }
@@ -90,6 +92,7 @@ export default function SavedPage({
           onClose={() => setSelectedDestination(null)}
           isSaved={selectedDestination ? savedIds.includes(selectedDestination.id) : false}
           onToggleSaved={toggleSaved}
+          onPlanTrip={(d) => onOpenTripBuilder && onOpenTripBuilder(d)}
         />
       </div>
     );

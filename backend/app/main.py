@@ -6,6 +6,8 @@ Initializes the Personalized Travel Itinerary Planner backend, CORS middleware, 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes.preferences import router as preferences_router
+from app.api.routes.trips import router as trips_router
+from app.api.routes.weather import router as weather_router
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -34,6 +36,16 @@ app.include_router(
     preferences_router,
     prefix="/api/preferences",
     tags=["Preferences"],
+)
+app.include_router(
+    trips_router,
+    prefix="/api/trips",
+    tags=["Trips & Itineraries"],
+)
+app.include_router(
+    weather_router,
+    prefix="/api/weather",
+    tags=["Weather"],
 )
 
 

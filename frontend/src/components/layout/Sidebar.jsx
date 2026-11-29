@@ -12,10 +12,18 @@ import {
 } from 'lucide-react';
 import './Sidebar.css';
 
-export default function Sidebar({ activeTab, setActiveTab, mobileOpen, setMobileOpen, savedCount = 0 }) {
+export default function Sidebar({
+  activeTab,
+  setActiveTab,
+  mobileOpen,
+  setMobileOpen,
+  savedCount = 0,
+  tripsCount = 0,
+  onOpenTripBuilder,
+}) {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'trips', label: 'My Trips', icon: CalendarDays, badge: '2 Active' },
+    { id: 'trips', label: 'My Trips', icon: CalendarDays, badge: tripsCount > 0 ? String(tripsCount) : null },
     { id: 'discover', label: 'Discover Destinations', icon: Compass },
     // badge shows the live savedCount from App.jsx state (persisted in localStorage)
     { id: 'saved', label: 'Saved Places', icon: BookmarkCheck, badge: savedCount > 0 ? String(savedCount) : null },
@@ -59,7 +67,10 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, setMobile
         <div className="sidebar-cta-wrapper">
           <button 
             className="sidebar-new-trip-btn"
-            onClick={() => alert("Trip Builder wizard will be introduced in Step 3!")}
+            onClick={() => {
+              if (mobileOpen) setMobileOpen(false);
+              if (onOpenTripBuilder) onOpenTripBuilder(null);
+            }}
           >
             <Sparkles size={17} className="cta-sparkle" />
             <span>Plan New Trip</span>
