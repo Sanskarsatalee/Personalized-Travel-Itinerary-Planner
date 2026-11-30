@@ -50,6 +50,16 @@ def get_weather_for_destination(
     req_start = start_date or today
     req_end = end_date or (req_start + timedelta(days=4))
 
+    if req_end < req_start or req_end < today:
+        return {
+            "location": location,
+            "provider": "Open-Meteo",
+            "available": False,
+            "reason": "The requested forecast range ends before it starts or has already passed.",
+            "guidance": "Choose a future date range to check the live forecast.",
+            "days": [],
+        }
+
     if req_start > max_forecast_date:
         return {
             "location": location,

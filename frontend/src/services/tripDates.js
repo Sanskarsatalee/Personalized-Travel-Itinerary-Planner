@@ -1,4 +1,4 @@
-export const MAX_TRIP_DAYS = 14;
+export const MAX_TRIP_DAYS = 30;
 
 export function validateTripDates(startDate, endDate) {
   if (!startDate || !endDate) {

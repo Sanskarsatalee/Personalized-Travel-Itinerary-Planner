@@ -17,6 +17,8 @@ import {
   Gem,
   ExternalLink,
   Loader2,
+  Share2,
+  Copy,
 } from 'lucide-react';
 import {
   deleteTrip,
@@ -28,6 +30,9 @@ import {
   getCultureGuide,
   getMatchingHiddenGems,
 } from '../../data/travelCompanionData';
+import { buildItineraryText } from '../../services/itineraryExport';
+import { optimizeTripRoutes } from '../../services/routePlanner';
+import { createShareUrl } from '../../services/sharedTrip';
 import './ItineraryTimeline.css';
 
 export default function ItineraryTimeline({
@@ -35,10 +40,20 @@ export default function ItineraryTimeline({
   onBack,
   onTripUpdated,
   onTripDeleted,
+  readOnly = false,
 }) {
   const [activeSubTab, setActiveSubTab] = useState('itinerary'); // itinerary | route | culture | gems
   const [weather, setWeather] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
+  const [routeState, setRouteState] = useState({
+    tripId: null,
+    status: 'idle',
+    days: [],
+    message: '',
+    error: '',
+  });
+  const [shareUrl, setShareUrl] = useState('');
+  const [shareMessage, setShareMessage] = useState('');
 
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -55,7 +70,7 @@ export default function ItineraryTimeline({
   });
 
   useEffect(() => {
-    if (!trip?.destination_name) return;
+    if (readOnly || !trip?.destination_name) return;
     let cancelled = false;
     setWeatherLoading(true);
     getWeatherForecast(trip.destination_name, trip.start_date, trip.end_date)
@@ -79,11 +94,61 @@ export default function ItineraryTimeline({
     return () => {
       cancelled = true;
     };
-  }, [trip?.id, trip?.destination_name, trip?.start_date, trip?.end_date]);
+  }, [readOnly, trip?.id, trip?.destination_name, trip?.start_date, trip?.end_date]);
+
+  useEffect(() => {
+    if (
+      activeSubTab !== 'route' ||
+      !trip ||
+      (routeState.tripId === trip.id && routeState.status !== 'idle')
+    ) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    setRouteState({
+      tripId: trip.id,
+      status: 'loading',
+      days: trip.days || [],
+      message: '',
+      error: '',
+    });
+    optimizeTripRoutes(trip)
+      .then((result) => {
+        if (!cancelled) {
+          setRouteState({
+            tripId: trip.id,
+            status: 'ready',
+            days: result.days,
+            message: result.message,
+            error: '',
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setRouteState({
+            tripId: trip.id,
+            status: 'error',
+            days: trip.days || [],
+            message: '',
+            error: err?.message || 'Could not optimize routes. The saved order is unchanged.',
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSubTab, routeState.status, routeState.tripId, trip]);
 
   if (!trip) return null;
 
   const days = trip.days || [];
+  const displayDays =
+    routeState.tripId === trip.id && routeState.status === 'ready'
+      ? routeState.days
+      : days;
   const totalEstimatedSpend = days.reduce(
     (sum, d) =>
       sum +
@@ -151,38 +216,73 @@ export default function ItineraryTimeline({
     }
   };
 
+  const copyShareUrl = async (url = shareUrl) => {
+    try {
+      if (!url || !navigator.clipboard?.writeText) {
+        throw new Error('Clipboard access is unavailable. Select and copy the share link.');
+      }
+      await navigator.clipboard.writeText(url);
+      setShareMessage('Share link copied to clipboard.');
+      setActionError('');
+    } catch (err) {
+      setShareMessage('');
+      setActionError(err?.message || 'Could not copy the share link.');
+    }
+  };
+
+  const handleShareTrip = async () => {
+    setActionError('');
+    setShareMessage('');
+    try {
+      const url = await createShareUrl({ ...trip, days: displayDays });
+      setShareUrl(url);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: trip.title || 'Shared travel itinerary',
+            text: `View the itinerary for ${trip.destination_name}.`,
+            url,
+          });
+          setShareMessage('Share sheet opened.');
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+      await copyShareUrl(url);
+    } catch (err) {
+      setActionError(err?.message || 'Could not create a share link for this trip.');
+    }
+  };
+
+  const handlePrint = () => {
+    setActionError('');
+    try {
+      window.print();
+    } catch (err) {
+      setActionError(err?.message || 'Could not open the print dialog.');
+    }
+  };
+
   const handleDownloadText = () => {
-    const lines = [
-      `PERSONALIZED TRAVEL ITINERARY PLANNER`,
-      `====================================`,
-      `Trip: ${trip.title}`,
-      `Destination: ${trip.destination_name}`,
-      `Duration: ${trip.days_count} Days | Travelers: ${trip.travelers_count}`,
-      trip.start_date ? `Dates: ${trip.start_date} to ${trip.end_date || trip.start_date}` : `Dates: Flexible`,
-      `Travel Style: ${trip.travel_style || 'Custom'}`,
-      `Allocated Budget: ${totalBudget.toFixed(0)} | Est. Activity Spend: ${totalEstimatedSpend.toFixed(0)}`,
-      ``,
-    ];
-
-    days.forEach((day) => {
-      lines.push(`DAY ${day.day_number}: ${day.theme_title || ''}`);
-      if (day.summary) lines.push(`  ${day.summary}`);
-      (day.activities || []).forEach((act, idx) => {
-        lines.push(
-          `  ${idx + 1}. [${act.time_slot}] ${act.activity_title} — ${act.location_name || trip.destination_name} (Est. Cost: ${act.estimated_cost})`
-        );
-        if (act.notes) lines.push(`     Note: ${act.notes}`);
+    setActionError('');
+    try {
+      const blob = new Blob([buildItineraryText({ ...trip, days: displayDays })], {
+        type: 'text/plain;charset=utf-8',
       });
-      lines.push('');
-    });
-
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${trip.destination_name.toLowerCase().replace(/\s+/g, '-')}-itinerary.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${(trip.destination_name || 'trip')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')}-itinerary.txt`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setActionError(err?.message || 'Could not export the itinerary as a text file.');
+    }
   };
 
   const buildGoogleMapsRouteUrl = (day) => {
@@ -205,26 +305,30 @@ export default function ItineraryTimeline({
     <div className="it-container">
       {/* Top Toolbar */}
       <div className="it-toolbar no-print">
-        <button className="btn btn-secondary" onClick={onBack}>
-          <ArrowLeft size={16} />
-          <span>Back to My Trips</span>
-        </button>
+        {onBack ? (
+          <button className="btn btn-secondary" onClick={onBack}>
+            <ArrowLeft size={16} />
+            <span>Back to My Trips</span>
+          </button>
+        ) : <span />}
 
         <div className="it-toolbar-actions">
-          <select
-            aria-label="Trip status"
-            value={trip.status || 'planning'}
-            onChange={handleStatusChange}
-            disabled={statusUpdating}
-            className="it-status-select"
-          >
-            <option value="planning">Status: In Planning</option>
-            <option value="confirmed">Status: Confirmed</option>
-            <option value="completed">Status: Completed</option>
-            <option value="archived">Status: Archived</option>
-          </select>
+          {!readOnly && (
+            <select
+              aria-label="Trip status"
+              value={trip.status || 'planning'}
+              onChange={handleStatusChange}
+              disabled={statusUpdating}
+              className="it-status-select"
+            >
+              <option value="planning">Status: In Planning</option>
+              <option value="confirmed">Status: Confirmed</option>
+              <option value="completed">Status: Completed</option>
+              <option value="archived">Status: Archived</option>
+            </select>
+          )}
 
-          <button className="btn btn-outline" onClick={() => window.print()}>
+          <button className="btn btn-outline" onClick={handlePrint}>
             <Printer size={15} />
             <span>Print / PDF</span>
           </button>
@@ -234,19 +338,41 @@ export default function ItineraryTimeline({
             <span>Export .txt</span>
           </button>
 
-          <button
-            className="btn it-delete-btn"
-            onClick={handleDelete}
-            disabled={deleting}
-            title="Delete this trip"
-          >
-            <Trash2 size={15} />
-            <span>{deleting ? 'Deleting…' : 'Delete'}</span>
-          </button>
+          {!readOnly && (
+            <button className="btn btn-outline" onClick={handleShareTrip}>
+              <Share2 size={15} />
+              <span>Share Trip</span>
+            </button>
+          )}
+
+          {!readOnly && (
+            <button
+              className="btn it-delete-btn"
+              onClick={handleDelete}
+              disabled={deleting}
+              title="Delete this trip"
+            >
+              <Trash2 size={15} />
+              <span>{deleting ? 'Deleting…' : 'Delete'}</span>
+            </button>
+          )}
         </div>
       </div>
 
       {actionError && <div className="it-error no-print" role="alert">{actionError}</div>}
+      {shareUrl && !readOnly && (
+        <div className="it-share-panel no-print" role={shareMessage ? 'status' : 'group'}>
+          <label htmlFor="it-share-link">Share link (anyone with this link can view this itinerary)</label>
+          <div>
+            <input id="it-share-link" type="url" readOnly value={shareUrl} onFocus={(event) => event.target.select()} />
+            <button className="btn btn-outline" onClick={() => copyShareUrl()}>
+              <Copy size={14} />
+              <span>Copy link</span>
+            </button>
+          </div>
+          {shareMessage && <span>{shareMessage}</span>}
+        </div>
+      )}
 
       {/* Trip Header Summary Card */}
       <div className="it-hero card">
@@ -347,7 +473,7 @@ export default function ItineraryTimeline({
       {/* TAB 1: DAILY TIMELINE */}
       {activeSubTab === 'itinerary' && (
         <div className="it-days-list">
-          {days.map((day) => (
+          {displayDays.map((day) => (
             <div key={day.day_number} className="it-day-card card">
               <div className="it-day-header">
                 <div>
@@ -377,18 +503,27 @@ export default function ItineraryTimeline({
                           <span className="badge badge-sage">{act.activity_category}</span>
                         )}
                       </div>
+                      {act.travel_from_previous && (
+                        <p className="it-travel-leg">
+                          Travel from previous stop: {act.travel_from_previous.source === 'straight-line'
+                            ? `approx. ${Number(act.travel_from_previous.distance_km).toFixed(1)} km straight-line; driving time unavailable`
+                            : `${Number(act.travel_from_previous.distance_km).toFixed(1)} km driving, approx. ${act.travel_from_previous.duration_minutes} min`}
+                        </p>
+                      )}
                       {act.notes && <p className="it-act-notes">{act.notes}</p>}
                     </div>
-                    <div className="it-act-actions no-print">
-                      <button
-                        className="it-planb-btn"
-                        onClick={() => handleOpenPlanB(act, 'weather')}
-                        title="Generate Plan B alternative"
-                      >
-                        <ShieldAlert size={14} />
-                        <span>Plan B</span>
-                      </button>
-                    </div>
+                    {!readOnly && (
+                      <div className="it-act-actions no-print">
+                        <button
+                          className="it-planb-btn"
+                          onClick={() => handleOpenPlanB(act, 'weather')}
+                          title="Generate Plan B alternative"
+                        >
+                          <ShieldAlert size={14} />
+                          <span>Plan B</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -403,11 +538,25 @@ export default function ItineraryTimeline({
           <div className="it-panel-intro">
             <h3><Compass size={18} /> Day-by-Day Route Sequence</h3>
             <p>
-              Stops are ordered sequentially per day to reduce backtracking. Open any day's route in external maps for live turn-by-turn transit durations.
+              When every stop in a day has a reliable mapped location, stops are ordered by scheduled time and then proximity. Otherwise the saved order is retained. Location names are looked up using public OpenStreetMap services.
             </p>
+            <p className="it-route-attribution">
+              Driving estimates use OSRM and OpenStreetMap data ©{' '}
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                OpenStreetMap contributors
+              </a>
+              . Estimates are approximate, not turn-by-turn directions.
+            </p>
+            {routeState.status === 'loading' && (
+              <p className="it-route-status" role="status">
+                <Loader2 size={15} className="tb-spin" /> Finding mapped locations and estimating routes…
+              </p>
+            )}
+            {routeState.message && <p className="it-route-status">{routeState.message}</p>}
+            {routeState.error && <p className="it-error" role="alert">{routeState.error}</p>}
           </div>
           <div className="it-route-days">
-            {days.map((day) => (
+            {displayDays.map((day) => (
               <div key={day.day_number} className="it-route-day-box">
                 <div className="it-route-day-top">
                   <strong>Day {day.day_number}: {day.theme_title}</strong>
@@ -428,6 +577,13 @@ export default function ItineraryTimeline({
                       <div>
                         <strong>{act.activity_title}</strong>
                         <span className="route-stop-loc"> — {act.location_name || trip.destination_name}</span>
+                        {act.travel_from_previous && (
+                          <span className="route-stop-travel">
+                            {act.travel_from_previous.source === 'straight-line'
+                              ? `Approx. ${Number(act.travel_from_previous.distance_km).toFixed(1)} km straight-line; driving time unavailable`
+                              : `${Number(act.travel_from_previous.distance_km).toFixed(1)} km driving • approx. ${act.travel_from_previous.duration_minutes} min`}
+                          </span>
+                        )}
                       </div>
                     </li>
                   ))}
@@ -546,6 +702,49 @@ export default function ItineraryTimeline({
           </div>
         </div>
       )}
+
+      <section className="it-print-only">
+        <h1>{trip.title}</h1>
+        <p><strong>Destination:</strong> {trip.destination_name}</p>
+        <p>
+          <strong>Dates:</strong>{' '}
+          {trip.start_date
+            ? `${trip.start_date} to ${trip.end_date || trip.start_date}`
+            : `${trip.days_count} days (flexible dates)`}
+          {' | '}
+          <strong>Travelers:</strong> {trip.travelers_count}
+        </p>
+        <p>
+          <strong>Travel style:</strong> {trip.travel_style || 'Custom'}
+          {' | '}
+          <strong>Budget:</strong> {totalBudget.toFixed(0)}
+          {' | '}
+          <strong>Estimated activity spend:</strong> {totalEstimatedSpend.toFixed(0)}
+        </p>
+        {displayDays.map((day) => (
+          <article className="it-print-day" key={day.day_number}>
+            <h2>Day {day.day_number}: {day.theme_title || `Day ${day.day_number}`}</h2>
+            {day.day_date && <p><strong>Date:</strong> {day.day_date}</p>}
+            {day.summary && <p>{day.summary}</p>}
+            <ol>
+              {(day.activities || []).map((activity, index) => (
+                <li key={activity.id || index}>
+                  <strong>[{activity.time_slot}] {activity.activity_title}</strong>
+                  {' — '}{activity.location_name || trip.destination_name}
+                  {activity.travel_from_previous && (
+                    <div>
+                      Travel from previous stop: {activity.travel_from_previous.source === 'straight-line'
+                        ? `approx. ${Number(activity.travel_from_previous.distance_km).toFixed(1)} km straight-line; driving time unavailable`
+                        : `${Number(activity.travel_from_previous.distance_km).toFixed(1)} km driving, approx. ${activity.travel_from_previous.duration_minutes} min`}
+                    </div>
+                  )}
+                  {activity.notes && <div>{activity.notes}</div>}
+                </li>
+              ))}
+            </ol>
+          </article>
+        ))}
+      </section>
     </div>
   );
 }

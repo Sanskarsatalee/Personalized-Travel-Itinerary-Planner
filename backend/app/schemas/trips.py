@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 TimeSlot = Literal["Morning", "Afternoon", "Evening", "Night"]
 TripStatus = Literal["planning", "confirmed", "completed", "archived"]
+MAX_TRIP_DAYS = 30
 
 
 def _clean_text(value: Optional[str]) -> Optional[str]:
@@ -33,7 +34,7 @@ class ActivityPayload(BaseModel):
 class DayPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    day_number: int = Field(..., ge=1, le=30)
+    day_number: int = Field(..., ge=1, le=MAX_TRIP_DAYS)
     day_date: Optional[date] = None
     theme_title: Optional[str] = Field(default=None, max_length=200)
     summary: Optional[str] = Field(default=None, max_length=1000)
@@ -52,7 +53,7 @@ class TripGenerateRequest(BaseModel):
     state: Optional[str] = Field(default=None, max_length=100)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
-    days_count: int = Field(default=3, ge=1, le=14)
+    days_count: int = Field(default=3, ge=1)
     travelers_count: int = Field(default=2, ge=1, le=20)
     total_budget: float = Field(default=25000.0, ge=0.0, le=50_000_000.0)
     currency: str = Field(default="INR", min_length=1, max_length=10)
@@ -86,14 +87,25 @@ class TripGenerateRequest(BaseModel):
     def sanitize_strings(cls, value: Optional[str]) -> Optional[str]:
         return _clean_text(value)
 
+    @field_validator("days_count")
+    @classmethod
+    def validate_days_count(cls, value: int) -> int:
+        if value > MAX_TRIP_DAYS:
+            raise ValueError(
+                f"Trip duration cannot exceed {MAX_TRIP_DAYS} days in a single itinerary."
+            )
+        return value
+
     @model_validator(mode="after")
     def validate_dates(self) -> "TripGenerateRequest":
         if self.start_date and self.end_date:
             if self.end_date < self.start_date:
                 raise ValueError("end_date cannot be earlier than start_date.")
             delta_days = (self.end_date - self.start_date).days + 1
-            if delta_days > 14:
-                raise ValueError("Trip duration cannot exceed 14 days in a single itinerary.")
+            if delta_days > MAX_TRIP_DAYS:
+                raise ValueError(
+                    f"Trip duration cannot exceed {MAX_TRIP_DAYS} days in a single itinerary."
+                )
             self.days_count = delta_days
         return self
 

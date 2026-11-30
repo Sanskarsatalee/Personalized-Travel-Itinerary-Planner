@@ -116,7 +116,14 @@ $$\text{Build} \longrightarrow \text{Understand} \longrightarrow \text{Run} \lon
 
 ## 🔒 Security Best Practices
 - Backend API keys (such as `GEMINI_API_KEY` and Supabase Service Role keys) reside strictly on the FastAPI server and are **never** exposed to client-side bundles.
-- Frontend uses client-safe public keys only (`VITE_SUPABASE_ANON_KEY`) gated by PostgreSQL Row Level Security (RLS) policies.
+- Frontend uses only the Supabase publishable key (`VITE_SUPABASE_PUBLISHABLE_KEY`), gated by PostgreSQL Row Level Security (RLS) policies.
+- Root `.env` is ignored by Git; `.env.example` files contain placeholders only. Do not copy secret Supabase or Gemini keys into any `VITE_` variable.
+- Production frontend builds require HTTPS API/Supabase URLs and a configured publishable key. Production backend startup requires `APP_ENV=production`, `DEBUG=False`, configured Supabase public settings, and explicit HTTPS CORS frontend origins.
+
+## Route Estimates, Exports, and Sharing
+- Opening a trip's route view uses OpenStreetMap Nominatim for best-effort location lookup and OSRM for approximate driving distance/time. Unresolved stops retain their existing order; if routing is unavailable, the UI labels any straight-line distance and does not invent a driving duration. Estimates are not turn-by-turn directions.
+- Print / PDF uses the browser's print dialog. The print layout includes the full trip and all daily activities regardless of the currently selected itinerary tab; TXT export includes the same trip details and available travel estimates.
+- Share Trip creates a compressed, read-only itinerary link in the URL fragment. It does not write a public database record; anyone with the link can view its included trip details. Links are not revocable or time-limited, so share them accordingly.
 
 ---
 

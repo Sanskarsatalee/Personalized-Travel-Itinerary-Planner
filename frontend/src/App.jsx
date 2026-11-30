@@ -9,12 +9,14 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import { useAuth } from './context/AuthContext';
 import TripBuilderModal from './components/trips/TripBuilderModal';
+import ItineraryTimeline from './components/trips/ItineraryTimeline';
 import { getTripDetail, listTrips } from './services/tripsApi';
 import {
   browserStorage,
   loadSavedIdsForUser,
   persistSavedIdsForUser,
 } from './lib/savedDestinations';
+import { hasSharedTripHash, readSharedTrip } from './services/sharedTrip';
 import './pages/AuthPages.css';
 
 export default function App() {
@@ -31,6 +33,33 @@ export default function App() {
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [tripBuilderOpen, setTripBuilderOpen] = useState(false);
   const [builderDestination, setBuilderDestination] = useState(null);
+  const [sharedState, setSharedState] = useState(() =>
+    hasSharedTripHash()
+      ? { present: true, loading: true, trip: null, error: '' }
+      : { present: false, loading: false, trip: null, error: '' }
+  );
+
+  useEffect(() => {
+    if (!sharedState.present) return undefined;
+    let cancelled = false;
+    readSharedTrip()
+      .then((trip) => {
+        if (!cancelled) setSharedState({ present: true, loading: false, trip, error: '' });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSharedState({
+            present: true,
+            loading: false,
+            trip: null,
+            error: err?.message || 'Could not open this shared itinerary.',
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!user?.id) {
@@ -137,6 +166,23 @@ export default function App() {
       return updated;
     });
   };
+
+  if (sharedState.present) {
+    return (
+      <main className="shared-trip-shell">
+        <p className="shared-trip-notice">
+          Shared read-only itinerary. Anyone with this link can view its trip details.
+        </p>
+        {sharedState.loading && (
+          <div className="auth-loading" role="status">Opening shared itinerary…</div>
+        )}
+        {sharedState.error && <div className="it-error" role="alert">{sharedState.error}</div>}
+        {sharedState.trip && (
+          <ItineraryTimeline trip={sharedState.trip} readOnly />
+        )}
+      </main>
+    );
+  }
 
   if (loading) {
     return (

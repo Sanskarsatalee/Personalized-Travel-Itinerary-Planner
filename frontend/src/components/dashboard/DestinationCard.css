@@ -36,6 +36,31 @@
   z-index: 1;
 }
 
+.dest-image-credit {
+  position: absolute;
+  left: 10px;
+  bottom: 44px;
+  z-index: 3;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(20, 30, 22, 0.78);
+  color: #FFFFFF;
+  font-size: 0.62rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dest-image-credit:hover {
+  background: rgba(20, 30, 22, 0.95);
+}
+
+.dest-image-box.image-fallback .dest-image-credit {
+  display: none;
+}
+
 .dest-image {
   width: 100%;
   height: 100%;

@@ -244,8 +244,26 @@ def generate_itinerary(
                 day_obj["day_date"] = day_date
                 validated_days.append(DayPayload(**day_obj))
 
-            if validated_days:
-                return validated_days, f"ai-gemini ({settings.GEMINI_MODEL})", prompt_bundle["preview"]
+            if len(validated_days) == request.days_count and all(
+                day.activities for day in validated_days
+            ):
+                return (
+                    validated_days,
+                    f"ai-gemini ({settings.GEMINI_MODEL})",
+                    prompt_bundle["preview"],
+                )
+
+            logger.warning(
+                "Gemini returned an incomplete itinerary (%s of %s days); using the rule-based generator.",
+                len(validated_days),
+                request.days_count,
+            )
+            days = _build_rule_based_days(request, prefs)
+            return (
+                days,
+                "rule-based-fallback (AI returned incomplete itinerary)",
+                prompt_bundle["preview"],
+            )
         except Exception as exc:
             logger.warning("Gemini generation failed; falling back to rule-based generator: %s", exc)
             days = _build_rule_based_days(request, prefs)

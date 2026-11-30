@@ -49,6 +49,35 @@
   font-size: 0.86rem;
 }
 
+.it-share-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 0.82rem;
+}
+
+.it-share-panel > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.it-share-panel input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg);
+}
+
+.it-share-panel > span {
+  color: var(--color-primary);
+}
+
 .it-hero {
   padding: 1.5rem 1.75rem;
   display: grid;
@@ -337,6 +366,12 @@
   margin-top: 0.25rem;
 }
 
+.it-travel-leg {
+  font-size: 0.78rem;
+  color: var(--color-primary);
+  margin: 0.35rem 0;
+}
+
 .it-planb-btn {
   display: inline-flex;
   align-items: center;
@@ -372,6 +407,22 @@
 .it-panel-intro p {
   font-size: 0.86rem;
   margin-bottom: 1.25rem;
+}
+
+.it-route-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  color: var(--color-text-secondary);
+}
+
+.it-route-attribution {
+  font-size: 0.75rem !important;
+}
+
+.it-route-attribution a {
+  text-decoration: underline;
 }
 
 .it-route-days {
@@ -426,6 +477,13 @@
 
 .route-stop-loc {
   color: var(--color-text-secondary);
+}
+
+.route-stop-travel {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-primary);
+  font-size: 0.78rem;
 }
 
 .it-culture-grid {
@@ -563,6 +621,25 @@
   color: var(--color-text-secondary);
 }
 
+.shared-trip-shell {
+  width: min(1200px, calc(100% - 2rem));
+  margin: 1.5rem auto;
+}
+
+.shared-trip-notice {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.86rem;
+}
+
+.it-print-only {
+  display: none;
+}
+
 @media (max-width: 860px) {
   .it-hero,
   .it-culture-grid,
@@ -573,10 +650,23 @@
   .it-activity-row {
     flex-direction: column;
   }
+
+  .it-share-panel > div {
+    flex-direction: column;
+  }
 }
 
 /* Clean Print / PDF Export Styles (Task 9) */
 @media print {
+  @page {
+    margin: 1.4cm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
   .app-sidebar,
   .app-header,
   .no-print {
@@ -586,6 +676,36 @@
   .layout-main-wrapper {
     margin-left: 0 !important;
     width: 100% !important;
+  }
+
+  .it-container > :not(.it-print-only) {
+    display: none !important;
+  }
+
+  .it-print-only {
+    display: block !important;
+    color: #111111 !important;
+    font-size: 10pt;
+  }
+
+  .it-print-only h1 {
+    font-size: 20pt;
+    margin-bottom: 0.5rem;
+  }
+
+  .it-print-day {
+    margin-top: 1rem;
+    break-inside: avoid;
+  }
+
+  .it-print-day h2 {
+    border-bottom: 1px solid #cccccc;
+    padding-bottom: 0.25rem;
+    font-size: 13pt;
+  }
+
+  .it-print-day li {
+    margin-bottom: 0.55rem;
   }
 
   .card {

@@ -9,10 +9,17 @@ test('accepts a matching 14-day inclusive date range', () => {
   });
 });
 
-test('reports the actual duration when the selected range exceeds 14 days', () => {
-  assert.deepEqual(validateTripDates('2026-11-30', '2026-12-16'), {
-    duration: 17,
-    error: 'Selected dates span 17 days; the maximum supported duration is 14 days. Choose an earlier end date.',
+test('accepts exactly 30 inclusive days', () => {
+  assert.deepEqual(validateTripDates('2026-11-30', '2026-12-29'), {
+    duration: 30,
+    error: '',
+  });
+});
+
+test('reports the actual duration when the selected range exceeds 30 days', () => {
+  assert.deepEqual(validateTripDates('2026-11-30', '2026-12-30'), {
+    duration: 31,
+    error: 'Selected dates span 31 days; the maximum supported duration is 30 days. Choose an earlier end date.',
   });
 });
 

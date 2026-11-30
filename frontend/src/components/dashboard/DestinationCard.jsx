@@ -100,6 +100,19 @@ export default function DestinationCard({
             {destination.priceTier}
           </div>
         )}
+
+        {destination.imageCredit && destination.imageSource && (
+          <a
+            className="dest-image-credit"
+            href={destination.imageSource}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Image attribution: ${destination.imageCredit}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {destination.imageCredit}
+          </a>
+        )}
       </div>
 
       <div className="dest-content">

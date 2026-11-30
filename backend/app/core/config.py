@@ -6,6 +6,9 @@ Loads application configuration and secrets from the root .env file.
 from pathlib import Path
 from typing import List
 from functools import lru_cache
+from urllib.parse import urlsplit
+from ipaddress import ip_address
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Determine repository root directory: backend/app/core -> 3 levels up -> repo root
@@ -41,6 +44,55 @@ class Settings(BaseSettings):
     # Generative AI Credentials
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+
+    @model_validator(mode="after")
+    def validate_production_configuration(self) -> "Settings":
+        if self.APP_ENV.strip().lower() not in {"prod", "production"}:
+            return self
+
+        errors: List[str] = []
+        if self.DEBUG:
+            errors.append("DEBUG must be False")
+
+        supabase_url = urlsplit(self.SUPABASE_URL)
+        if (
+            supabase_url.scheme != "https"
+            or not supabase_url.hostname
+            or "your-project-ref" in self.SUPABASE_URL.lower()
+        ):
+            errors.append("SUPABASE_URL must be a configured HTTPS URL")
+        if not self.publishable_key or "your_key_here" in self.publishable_key.lower():
+            errors.append("SUPABASE_PUBLISHABLE_KEY must be configured")
+
+        origins = self.cors_origins_list
+        if not origins:
+            errors.append("CORS_ORIGINS must contain the deployed frontend origin")
+        for origin in origins:
+            parsed = urlsplit(origin)
+            host = (parsed.hostname or "").lower()
+            try:
+                loopback = ip_address(host).is_loopback
+            except ValueError:
+                loopback = host == "localhost" or host.endswith(".localhost")
+            if (
+                "*" in origin
+                or parsed.scheme != "https"
+                or not parsed.netloc
+                or parsed.path not in {"", "/"}
+                or parsed.query
+                or parsed.fragment
+                or parsed.username is not None
+                or parsed.password is not None
+                or loopback
+            ):
+                errors.append(
+                    "CORS_ORIGINS must contain exact HTTPS frontend origins, not wildcards or loopback hosts"
+                )
+                break
+
+        if errors:
+            raise ValueError("Invalid production configuration: " + "; ".join(errors))
+        return self
 
     @property
     def cors_origins_list(self) -> List[str]:

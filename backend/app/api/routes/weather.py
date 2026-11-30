@@ -5,7 +5,7 @@ Provides live forecast lookup via Open-Meteo (with graceful fallback when out of
 
 from datetime import date
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.deps import AuthenticatedUser, get_current_user
 from app.services.weather_service import get_weather_for_destination
 
@@ -23,6 +23,11 @@ def read_weather(
     end_date: Optional[date] = Query(default=None),
     _current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    if start_date and end_date and end_date < start_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="end_date cannot be earlier than start_date.",
+        )
     return get_weather_for_destination(
         location=location,
         start_date=start_date,

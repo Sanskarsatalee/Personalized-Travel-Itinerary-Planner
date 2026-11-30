@@ -65,6 +65,14 @@ frontend/.env.production
 !backend/.env.example
 !frontend/.env.example
 
+# Local private keys and cloud credential exports
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+
 # IDE & Code Editor Configurations
 .vscode/*
 !.vscode/settings.json

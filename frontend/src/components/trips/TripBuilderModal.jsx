@@ -3,7 +3,7 @@ import { X, Sparkles, Calendar, Users, Wallet, Compass, Loader2 } from 'lucide-r
 import { destinations } from '../../data/destinations';
 import { getPreferences } from '../../services/preferencesApi';
 import { generateTrip } from '../../services/tripsApi';
-import { validateTripDates } from '../../services/tripDates';
+import { MAX_TRIP_DAYS, validateTripDates } from '../../services/tripDates';
 import './TripBuilderModal.css';
 
 const INTEREST_OPTIONS = [
@@ -110,6 +110,16 @@ export default function TripBuilderModal({
     const dateValidation = validateTripDates(startDate, endDate);
     if (dateValidation.error) {
       setError(dateValidation.error);
+      return;
+    }
+
+    if (
+      dateValidation.duration === null &&
+      (!Number.isInteger(Number(daysCount)) ||
+        Number(daysCount) < 1 ||
+        Number(daysCount) > MAX_TRIP_DAYS)
+    ) {
+      setError(`Trip duration must be between 1 and ${MAX_TRIP_DAYS} days.`);
       return;
     }
 
@@ -232,7 +242,7 @@ export default function TripBuilderModal({
                 id="tb-days"
                 type="number"
                 min={1}
-                max={14}
+                max={MAX_TRIP_DAYS}
                 value={daysCount}
                 onChange={(e) => setDaysCount(Number(e.target.value))}
                 disabled={Boolean(startDate && endDate)}

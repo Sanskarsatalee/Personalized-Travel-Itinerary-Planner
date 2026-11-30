@@ -127,6 +127,14 @@ export default function DestinationModal({
             </h2>
           </div>
 
+          {destination.imageCredit && destination.imageSource && (
+            <p className="modal-image-credit">
+              <a href={destination.imageSource} target="_blank" rel="noopener noreferrer">
+                {destination.imageCredit}
+              </a>
+            </p>
+          )}
+
           {/* Quick Info Grid */}
           <div className="modal-metrics-grid">
             <div className="modal-metric-card">
